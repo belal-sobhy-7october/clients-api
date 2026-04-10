@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>نظام إدارة العملاء</title>
+    <style>
+      body {
+        font-family: Arial;
+        margin: 20px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+      }
+      th {
+        background: #f4f4f4;
+      }
+      .no-print {
+        margin-bottom: 20px;
+      }
+      @media print {
+        .no-print {
+          display: none;
+        }
+      }
+      form {
+        margin-bottom: 20px;
+      }
+      input {
+        margin: 5px;
+        padding: 8px;
+      }
+      button {
+        padding: 8px 12px;
+        margin: 5px;
+        cursor: pointer;
+      }
+      .edit-form {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>تسجيل بيانات العملاء</h1>
+
+    <div class="no-print">
+      <form id="clientForm">
+        <input type="hidden" id="clientId" value="" />
+        <input
+          type="text"
+          id="name"
+          maxlength="70"
+          placeholder="اسم العميل (70 حرف)"
+          required
+        />
+        <input
+          type="text"
+          id="address"
+          maxlength="2000"
+          placeholder="العنوان (2000 حرف)"
+          required
+        />
+        <input
+          type="text"
+          id="phone"
+          pattern=".{11,11}"
+          title="يجب أن يكون 11 رقم"
+          placeholder="الهاتف (11 رقم)"
+          required
+        />
+        <input
+          type="text"
+          id="national_id"
+          pattern=".{14,14}"
+          title="يجب أن يكون 14 رقم"
+          placeholder="رقم البطاقة (14 رقم)"
+          required
+        />
+        <button type="submit" id="submitBtn">تسجيل عميل</button>
+        <button type="button" id="cancelBtn" style="display: none">
+          إلغاء
+        </button>
+      </form>
+      <button onclick="window.print()">طباعة كشف العملاء</button>
+    </div>
+
+    <table id="clientsTable">
+      <thead>
+        <tr>
+          <th>الكود</th>
+          <th>الاسم</th>
+          <th>العنوان</th>
+          <th>الهاتف</th>
+          <th>رقم البطاقة</th>
+          <th class="no-print">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="clientsBody"></tbody>
+    </table>
+
+    <script>
+      const form = document.getElementById("clientForm");
+      const nameInput = document.getElementById("name");
+      const addressInput = document.getElementById("address");
+      const phoneInput = document.getElementById("phone");
+      const nationalIdInput = document.getElementById("national_id");
+      const clientIdInput = document.getElementById("clientId");
+      const submitBtn = document.getElementById("submitBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+      const clientsBody = document.getElementById("clientsBody");
+
+      // Load clients
+      async function loadClients() {
+        const response = await fetch("/api/clients");
+        const clients = await response.json();
+        clientsBody.innerHTML = "";
+        clients.forEach((client) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+                    <td>${client.id}</td>
+                    <td>${client.name}</td>
+                    <td>${client.address}</td>
+                    <td>${client.phone}</td>
+                    <td>${client.national_id}</td>
+                    <td class="no-print">
+                        <button onclick="editClient(${client.id}, '${client.name}', '${client.address}', '${client.phone}', '${client.national_id}')">تعديل</button>
+                        <button onclick="deleteClient(${client.id})">حذف</button>
+                    </td>
+                `;
+          clientsBody.appendChild(row);
+        });
+      }
+
+      // Add or update client
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = {
+          name: nameInput.value,
+          address: addressInput.value,
+          phone: phoneInput.value,
+          national_id: nationalIdInput.value,
+        };
+        const id = clientIdInput.value;
+        let response;
+        if (id) {
+          response = await fetch(`/api/clients/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+        } else {
+          response = await fetch("/api/clients", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+        }
+        if (response.ok) {
+          loadClients();
+          resetForm();
+        } else {
+          alert("Error: " + (await response.json()).error);
+        }
+      });
+
+      // Edit client
+      function editClient(id, name, address, phone, national_id) {
+        clientIdInput.value = id;
+        nameInput.value = name;
+        addressInput.value = address;
+        phoneInput.value = phone;
+        nationalIdInput.value = national_id;
+        submitBtn.textContent = "تحديث";
+        cancelBtn.style.display = "inline";
+      }
+
+      // Cancel edit
+      cancelBtn.addEventListener("click", resetForm);
+
+      function resetForm() {
+        clientIdInput.value = "";
+        nameInput.value = "";
+        addressInput.value = "";
+        phoneInput.value = "";
+        nationalIdInput.value = "";
+        submitBtn.textContent = "تسجيل عميل";
+        cancelBtn.style.display = "none";
+      }
+
+      // Delete client
+      async function deleteClient(id) {
+        if (confirm("هل أنت متأكد؟")) {
+          const response = await fetch(`/api/clients/${id}`, {
+            method: "DELETE",
+          });
+          if (response.ok) {
+            loadClients();
+          } else {
+            alert("Error: " + (await response.json()).error);
+          }
+        }
+      }
+
+      // Load on page load
+      loadClients();
+    </script>
+  </body>
+</html>
